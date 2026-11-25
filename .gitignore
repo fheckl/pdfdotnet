@@ -22,3 +22,6 @@ testassets/*.otf
 
 # Reference data and generated PDFs (do not commit)
 old_data/
+
+# TestResults
+TestResults/
