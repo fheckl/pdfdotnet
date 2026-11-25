@@ -198,6 +198,39 @@ public sealed class PdfPage
     }
 
     /// <summary>
+    /// Draws a straight line with the specified line width. The previous line width is restored afterwards.
+    /// </summary>
+    /// <param name="x1">Start X.</param>
+    /// <param name="y1">Start Y.</param>
+    /// <param name="x2">End X.</param>
+    /// <param name="y2">End Y.</param>
+    /// <param name="lineWidth">Line width in PDF points.</param>
+    public void DrawLine(double x1, double y1, double x2, double y2, double lineWidth)
+    {
+        if (lineWidth < 0) throw new ArgumentOutOfRangeException(nameof(lineWidth));
+        double previous = _content.LineWidth;
+        _content.SetLineWidth(lineWidth);
+        DrawLine(x1, y1, x2, y2);
+        _content.SetLineWidth(previous);
+    }
+
+    /// <summary>
+    /// Draws a straight line with the specified stroke color and line width.
+    /// </summary>
+    /// <param name="x1">Start X.</param>
+    /// <param name="y1">Start Y.</param>
+    /// <param name="x2">End X.</param>
+    /// <param name="y2">End Y.</param>
+    /// <param name="color">Stroke color.</param>
+    /// <param name="lineWidth">Line width in PDF points.</param>
+    public void DrawLine(double x1, double y1, double x2, double y2, PdfColor color, double lineWidth)
+    {
+        if (color == null) throw new ArgumentNullException(nameof(color));
+        _content.SetStrokeColor(color.R, color.G, color.B);
+        DrawLine(x1, y1, x2, y2, lineWidth);
+    }
+
+    /// <summary>
     /// Draws a rectangle outline.
     /// </summary>
     /// <param name="x">Left X.</param>

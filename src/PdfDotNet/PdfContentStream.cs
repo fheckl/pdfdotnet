@@ -123,6 +123,8 @@ internal sealed class PdfContentStream
     /// <summary>
     /// Sets line width (w).
     /// </summary>
+    public double LineWidth => _lineWidth;
+
     public void SetLineWidth(double width)
     {
         _lineWidth = width;
