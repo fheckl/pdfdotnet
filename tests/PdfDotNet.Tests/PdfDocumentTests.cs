@@ -190,11 +190,30 @@ public class PdfDocumentTests
     }
 
     [Test]
+    public async Task DrawRectangleFilledBehindText_PaintsBackgroundFirst()
+    {
+        var doc = new PdfDocument();
+        var page = doc.AddPage(PdfPaperSize.A4);
+        page.DrawText("visible", 60, 120, PdfFont.Helvetica, 12);
+        page.DrawRectangleFilledBehindText(50, 100, 100, 50, PdfColor.FromHex("D9D3E4"));
+
+        using var ms = new MemoryStream();
+        doc.Save(ms);
+        var content = System.Text.Encoding.UTF8.GetString(ms.ToArray());
+        var backgroundIndex = content.IndexOf("re\nf\nQ\n", StringComparison.Ordinal);
+        var textIndex = content.IndexOf("(visible) Tj", StringComparison.Ordinal);
+
+        await Assert.That(backgroundIndex >= 0).IsTrue();
+        await Assert.That(textIndex > backgroundIndex).IsTrue();
+        await Assert.That(content).Contains("q\n0.85 0.83 0.89 rg\n50 100 100 50 re\nf\nQ\n");
+    }
+
+    [Test]
     public async Task DrawImage_EmbedsXObject()
     {
         // Arrange: minimal valid JPEG (1x1 pixel)
         byte[] jpeg =
-        {
+        [
             0xFF, 0xD8,                                // SOI
             0xFF, 0xC0, 0x00, 0x11,                    // SOF0, length 17
             0x08,                                      // precision 8
@@ -205,7 +224,7 @@ public class PdfDocumentTests
             0x02, 0x11, 0x00,                          // Cb
             0x03, 0x11, 0x00,                          // Cr
             0xFF, 0xD9                                 // EOI
-        };
+        ];
         var image = PdfImage.FromBytes("testimg", jpeg);
 
         var doc = new PdfDocument();

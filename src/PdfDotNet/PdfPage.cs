@@ -16,12 +16,13 @@ internal sealed record PdfTextOperation(string Text, PdfFont Font, double Size, 
 public sealed class PdfPage
 {
     private readonly PdfDocument _document;
+    private readonly PdfContentStream _backgroundContent = new();
     private readonly PdfContentStream _content = new();
-    private readonly List<PdfTextOperation> _textOperations = new();
-    private readonly List<(PdfFont Font, string Text)> _directTextUsage = new();
-    private readonly Dictionary<PdfFont, string> _fontNames = new();
-    private readonly Dictionary<PdfImage, string> _imageNames = new();
-    private readonly List<PdfLinkAnnotation> _linkAnnotations = new();
+    private readonly List<PdfTextOperation> _textOperations = [];
+    private readonly List<(PdfFont Font, string Text)> _directTextUsage = [];
+    private readonly Dictionary<PdfFont, string> _fontNames = [];
+    private readonly Dictionary<PdfImage, string> _imageNames = [];
+    private readonly List<PdfLinkAnnotation> _linkAnnotations = [];
     private int _fontCounter = 1;
     private int _imageCounter = 1;
 
@@ -68,14 +69,14 @@ public sealed class PdfPage
         PdfTextAlignment alignment = PdfTextAlignment.Left, double width = 0)
     {
         if (string.IsNullOrEmpty(text)) return;
-        if (font == null) throw new ArgumentNullException(nameof(font));
+        ArgumentNullException.ThrowIfNull(font);
         if (size <= 0) throw new ArgumentOutOfRangeException(nameof(size));
-        if (color == null) throw new ArgumentNullException(nameof(color));
+        ArgumentNullException.ThrowIfNull(color);
 
-        double finalX = x;
+        var finalX = x;
         if (width > 0 && alignment != PdfTextAlignment.Left)
         {
-            double textW = MeasureTextWidth(text, font, size);
+            var textW = MeasureTextWidth(text, font, size);
             finalX = alignment switch
             {
                 PdfTextAlignment.Center => x + (width - textW) / 2,
@@ -105,14 +106,14 @@ public sealed class PdfPage
         double lineHeight = 0, double r = 0, double g = 0, double b = 0)
     {
         if (string.IsNullOrEmpty(text)) return y;
-        if (font == null) throw new ArgumentNullException(nameof(font));
+        ArgumentNullException.ThrowIfNull(font);
         if (size <= 0) throw new ArgumentOutOfRangeException(nameof(size));
         if (maxWidth <= 0) throw new ArgumentOutOfRangeException(nameof(maxWidth));
 
         if (lineHeight <= 0) lineHeight = size * 1.2;
 
-        double currentY = y;
-        double currentX = x;
+        var currentY = y;
+        var currentX = x;
 
         // Split into words.
         var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -122,18 +123,18 @@ public sealed class PdfPage
         double Measure(string s)
         {
             double width = 0;
-            foreach (char c in s)
+            foreach (var c in s)
             {
                 width += GetCharWidth(font, c, size);
             }
             return width;
         }
 
-        double spaceWidth = GetCharWidth(font, ' ', size);
+        var spaceWidth = GetCharWidth(font, ' ', size);
 
         foreach (var word in words)
         {
-            double wordWidth = Measure(word);
+            var wordWidth = Measure(word);
 
             if (currentX + wordWidth > x + maxWidth && currentX > x)
             {
@@ -155,7 +156,7 @@ public sealed class PdfPage
         // For Base-14 fonts, use a rough average (0.5 * size).
         if (_document.Fonts.Embedded.TryGetValue(font, out var embedded))
         {
-            short units = embedded.GetAdvanceWidth(c);
+            var units = embedded.GetAdvanceWidth(c);
             if (units > 0)
             {
                 return units * size / embedded.UnitsPerEm;
@@ -173,8 +174,8 @@ public sealed class PdfPage
     /// <param name="y2">End Y.</param>
     public void DrawLine(double x1, double y1, double x2, double y2)
     {
-        double y1Adj = AdjustY(y1);
-        double y2Adj = AdjustY(y2);
+        var y1Adj = AdjustY(y1);
+        var y2Adj = AdjustY(y2);
 
         _content.EnsureLineWidth();
         _content.MoveTo(x1, y1Adj);
@@ -192,7 +193,7 @@ public sealed class PdfPage
     /// <param name="color">Stroke color.</param>
     public void DrawLine(double x1, double y1, double x2, double y2, PdfColor color)
     {
-        if (color == null) throw new ArgumentNullException(nameof(color));
+        ArgumentNullException.ThrowIfNull(color);
         _content.SetStrokeColor(color.R, color.G, color.B);
         DrawLine(x1, y1, x2, y2);
     }
@@ -208,7 +209,7 @@ public sealed class PdfPage
     public void DrawLine(double x1, double y1, double x2, double y2, double lineWidth)
     {
         if (lineWidth < 0) throw new ArgumentOutOfRangeException(nameof(lineWidth));
-        double previous = _content.LineWidth;
+        var previous = _content.LineWidth;
         _content.SetLineWidth(lineWidth);
         DrawLine(x1, y1, x2, y2);
         _content.SetLineWidth(previous);
@@ -225,7 +226,7 @@ public sealed class PdfPage
     /// <param name="lineWidth">Line width in PDF points.</param>
     public void DrawLine(double x1, double y1, double x2, double y2, PdfColor color, double lineWidth)
     {
-        if (color == null) throw new ArgumentNullException(nameof(color));
+        ArgumentNullException.ThrowIfNull(color);
         _content.SetStrokeColor(color.R, color.G, color.B);
         DrawLine(x1, y1, x2, y2, lineWidth);
     }
@@ -239,9 +240,9 @@ public sealed class PdfPage
     /// <param name="height">Height.</param>
     public void DrawRectangle(double x, double y, double width, double height)
     {
-        double yAdj = AdjustY(y);
+        var yAdj = AdjustY(y);
 
-        double rectY = _document.Options.CoordinateSystem == PdfCoordinateSystem.TopLeft
+        var rectY = _document.Options.CoordinateSystem == PdfCoordinateSystem.TopLeft
             ? yAdj - height
             : yAdj;
 
@@ -259,7 +260,7 @@ public sealed class PdfPage
     /// <param name="color">Stroke color.</param>
     public void DrawRectangle(double x, double y, double width, double height, PdfColor color)
     {
-        if (color == null) throw new ArgumentNullException(nameof(color));
+        ArgumentNullException.ThrowIfNull(color);
         _content.SetStrokeColor(color.R, color.G, color.B);
         DrawRectangle(x, y, width, height);
     }
@@ -273,8 +274,8 @@ public sealed class PdfPage
     /// <param name="height">Height.</param>
     public void DrawRectangleFilled(double x, double y, double width, double height)
     {
-        double yAdj = AdjustY(y);
-        double rectY = _document.Options.CoordinateSystem == PdfCoordinateSystem.TopLeft
+        var yAdj = AdjustY(y);
+        var rectY = _document.Options.CoordinateSystem == PdfCoordinateSystem.TopLeft
             ? yAdj - height
             : yAdj;
 
@@ -292,9 +293,33 @@ public sealed class PdfPage
     /// <param name="color">Fill color.</param>
     public void DrawRectangleFilled(double x, double y, double width, double height, PdfColor color)
     {
-        if (color == null) throw new ArgumentNullException(nameof(color));
+        ArgumentNullException.ThrowIfNull(color);
         _content.SetFillColor(color.R, color.G, color.B);
         DrawRectangleFilled(x, y, width, height);
+    }
+
+    /// <summary>
+    /// Draws a filled rectangle behind text operations on the page.
+    /// </summary>
+    /// <param name="x">Left X.</param>
+    /// <param name="y">Bottom Y (TopLeft: top Y).</param>
+    /// <param name="width">Width.</param>
+    /// <param name="height">Height.</param>
+    /// <param name="color">Fill color.</param>
+    public void DrawRectangleFilledBehindText(double x, double y, double width, double height, PdfColor color)
+    {
+        ArgumentNullException.ThrowIfNull(color);
+
+        var yAdj = AdjustY(y);
+        var rectY = _document.Options.CoordinateSystem == PdfCoordinateSystem.TopLeft
+            ? yAdj - height
+            : yAdj;
+
+        _backgroundContent.Raw("q");
+        _backgroundContent.SetFillColor(color.R, color.G, color.B);
+        _backgroundContent.Rectangle(x, rectY, width, height);
+        _backgroundContent.Fill();
+        _backgroundContent.Raw("Q");
     }
 
     /// <summary>
@@ -307,16 +332,16 @@ public sealed class PdfPage
     /// <param name="height">Display height in points.</param>
     public void DrawImage(PdfImage image, double x, double y, double width, double height)
     {
-        if (image == null) throw new ArgumentNullException(nameof(image));
-        if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
-        if (height <= 0) throw new ArgumentOutOfRangeException(nameof(height));
+        ArgumentNullException.ThrowIfNull(image);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
 
-        double yAdj = AdjustY(y);
-        double imgY = _document.Options.CoordinateSystem == PdfCoordinateSystem.TopLeft
+        var yAdj = AdjustY(y);
+        var imgY = _document.Options.CoordinateSystem == PdfCoordinateSystem.TopLeft
             ? yAdj - height
             : yAdj;
 
-        string imageName = GetImageName(image);
+        var imageName = GetImageName(image);
 
         _content.Raw($"q {Format(width)} 0 0 {Format(height)} {Format(x)} {Format(imgY)} cm /{imageName} Do Q");
     }
@@ -327,7 +352,7 @@ public sealed class PdfPage
     /// <param name="link">The link annotation to add.</param>
     public void AddLinkAnnotation(PdfLinkAnnotation link)
     {
-        if (link == null) throw new ArgumentNullException(nameof(link));
+        ArgumentNullException.ThrowIfNull(link);
         _linkAnnotations.Add(link);
     }
 
@@ -355,7 +380,7 @@ public sealed class PdfPage
     /// <param name="destinationPage">Target page within this document.</param>
     public void AddPageLink(double x, double y, double width, double height, PdfPage destinationPage)
     {
-        if (destinationPage == null) throw new ArgumentNullException(nameof(destinationPage));
+        ArgumentNullException.ThrowIfNull(destinationPage);
         _linkAnnotations.Add(new PdfPageLink(AdjustRect(x, y, width, height), destinationPage));
     }
 
@@ -365,8 +390,8 @@ public sealed class PdfPage
     /// </summary>
     private PdfRect AdjustRect(double x, double y, double width, double height)
     {
-        double yAdj = AdjustY(y);
-        double bottom = _document.Options.CoordinateSystem == PdfCoordinateSystem.TopLeft
+        var yAdj = AdjustY(y);
+        var bottom = _document.Options.CoordinateSystem == PdfCoordinateSystem.TopLeft
             ? yAdj - height
             : yAdj;
         return new PdfRect(x, bottom, width, height);
@@ -381,27 +406,27 @@ public sealed class PdfPage
     /// <param name="y">Top Y coordinate (BottomLeft: from bottom edge, TopLeft: from top edge).</param>
     public void DrawTable(PdfTable table, double x, double y)
     {
-        if (table == null) throw new ArgumentNullException(nameof(table));
+        ArgumentNullException.ThrowIfNull(table);
         if (table.ColumnCount == 0) return;
 
         double pageBottom = 40; // minimal distance to bottom edge (BottomLeft coordinates)
-        double currentX = x;
-        double currentY = AdjustY(y);
+        var currentX = x;
+        var currentY = AdjustY(y);
 
         PdfContentStream content = _content;
         PdfPage currentPage = this;
 
-        int rowIdx = 0;
-        int totalRowCount = (table.HasHeaderRow ? 1 : 0) + table.RowCount;
-        bool headerDrawnOnCurrentPage = false;
+        var rowIdx = 0;
+        var totalRowCount = (table.HasHeaderRow ? 1 : 0) + table.RowCount;
+        var headerDrawnOnCurrentPage = false;
 
         while (rowIdx < totalRowCount)
         {
-            bool isHeader = table.HasHeaderRow && rowIdx == 0 && !headerDrawnOnCurrentPage;
-            int dataRowIndex = isHeader ? -1 : rowIdx - (table.HasHeaderRow ? 1 : 0);
+            var isHeader = table.HasHeaderRow && rowIdx == 0 && !headerDrawnOnCurrentPage;
+            var dataRowIndex = isHeader ? -1 : rowIdx - (table.HasHeaderRow ? 1 : 0);
 
             // Calculate required height for this row.
-            double rowHeight = CalculateRowHeight(table, dataRowIndex, table.FontSize, table.Padding);
+            var rowHeight = CalculateRowHeight(table, dataRowIndex, table.FontSize, table.Padding);
 
             // If not enough space and not the very first row, start a new page.
             if (currentY - rowHeight < pageBottom && rowIdx > 0)
@@ -431,20 +456,20 @@ public sealed class PdfPage
     /// </summary>
     private double CalculateRowHeight(PdfTable table, int dataRowIndex, double fontSize, double padding)
     {
-        bool isHeader = dataRowIndex < 0;
-        int maxLines = 1;
+        var isHeader = dataRowIndex < 0;
+        var maxLines = 1;
 
-        for (int col = 0; col < table.ColumnCount; col++)
+        for (var col = 0; col < table.ColumnCount; col++)
         {
-            string text = isHeader ? table.GetColumnHeader(col) : table.GetCell(dataRowIndex, col);
+            var text = isHeader ? table.GetColumnHeader(col) : table.GetCell(dataRowIndex, col);
             if (string.IsNullOrEmpty(text)) continue;
 
-            double colWidth = table.GetColumnWidth(col);
-            double maxTextWidth = colWidth - 2 * padding;
+            var colWidth = table.GetColumnWidth(col);
+            var maxTextWidth = colWidth - 2 * padding;
             if (maxTextWidth < 10) maxTextWidth = 10;
 
-            bool wrap = table.GetColumnWrap(col);
-            int lines = wrap ? WrapLineCount(text, table.Font, fontSize, maxTextWidth) : 1;
+            var wrap = table.GetColumnWrap(col);
+            var lines = wrap ? WrapLineCount(text, table.Font, fontSize, maxTextWidth) : 1;
             if (lines > maxLines) maxLines = lines;
         }
 
@@ -457,11 +482,11 @@ public sealed class PdfPage
     private void DrawTableRow(PdfPage page, PdfContentStream content, PdfTable table, int dataRowIndex,
         double startX, double topY, bool isHeader, double fontSize, double padding)
     {
-        bool drawBorders = table.DrawBorders;
-        double rowHeight = CalculateRowHeight(table, dataRowIndex, fontSize, padding);
-        double rowBottom = topY - rowHeight;
+        var drawBorders = table.DrawBorders;
+        var rowHeight = CalculateRowHeight(table, dataRowIndex, fontSize, padding);
+        var rowBottom = topY - rowHeight;
 
-        string fontName = page.GetFontName(table.Font);
+        var fontName = page.GetFontName(table.Font);
 
         // Background for header.
         if (isHeader && table.HeaderBackground.HasValue)
@@ -477,8 +502,8 @@ public sealed class PdfPage
         {
             content.SetStrokeColor(0, 0, 0);
             content.SetLineWidth(1);
-            double colX = startX;
-            for (int col = 0; col < table.ColumnCount; col++)
+            var colX = startX;
+            for (var col = 0; col < table.ColumnCount; col++)
             {
                 content.Rectangle(colX, rowBottom, table.GetColumnWidth(col), rowHeight);
                 colX += table.GetColumnWidth(col);
@@ -487,33 +512,33 @@ public sealed class PdfPage
         }
 
         // Draw text in each cell.
-        double colXText = startX + padding;
-        for (int col = 0; col < table.ColumnCount; col++)
+        var colXText = startX + padding;
+        for (var col = 0; col < table.ColumnCount; col++)
         {
-            string text = isHeader ? table.GetColumnHeader(col) : table.GetCell(dataRowIndex, col);
+            var text = isHeader ? table.GetColumnHeader(col) : table.GetCell(dataRowIndex, col);
             if (string.IsNullOrEmpty(text))
             {
                 colXText += table.GetColumnWidth(col);
                 continue;
             }
 
-            double colWidth = table.GetColumnWidth(col);
+            var colWidth = table.GetColumnWidth(col);
             PdfTextAlignment alignment = table.GetColumnAlignment(col);
-            bool wrap = table.GetColumnWrap(col);
+            var wrap = table.GetColumnWrap(col);
 
             var lines = wrap ? WrapTextToLines(text, table.Font, fontSize, colWidth - 2 * padding)
-                : new List<string> { text };
+                : [text];
 
-            double lineHeight = fontSize * 1.2;
-            double textBlockHeight = lines.Count * lineHeight;
-            double textStartY = rowBottom + padding + (rowHeight - 2 * padding - textBlockHeight) / 2 + fontSize * 0.7;
+            var lineHeight = fontSize * 1.2;
+            var textBlockHeight = lines.Count * lineHeight;
+            var textStartY = rowBottom + padding + (rowHeight - 2 * padding - textBlockHeight) / 2 + fontSize * 0.7;
 
-            for (int i = 0; i < lines.Count; i++)
+            for (var i = 0; i < lines.Count; i++)
             {
-                string line = lines[i];
+                var line = lines[i];
                 page._directTextUsage.Add((table.Font, line));
-                double lineWidth = MeasureTextWidth(line, table.Font, fontSize);
-                double textX = colXText;
+                var lineWidth = MeasureTextWidth(line, table.Font, fontSize);
+                var textX = colXText;
 
                 switch (alignment)
                 {
@@ -528,7 +553,7 @@ public sealed class PdfPage
                         break;
                 }
 
-                double lineY = textStartY + i * lineHeight;
+                var lineY = textStartY + i * lineHeight;
 
                 content.BeginText();
                 content.SetFont(fontName, fontSize);
@@ -554,15 +579,15 @@ public sealed class PdfPage
         if (_document.Fonts.Embedded.TryGetValue(font, out var embedded))
         {
             char? previous = null;
-            foreach (char value in text)
+            foreach (var value in text)
             {
-                char c = value <= byte.MaxValue ? value : '?';
+                var c = value <= byte.MaxValue ? value : '?';
                 if (previous.HasValue)
                 {
                     width += embedded.GetKerningAdjustment(previous.Value, c) * size / embedded.UnitsPerEm;
                 }
 
-                short units = embedded.GetAdvanceWidth(c);
+                var units = embedded.GetAdvanceWidth(c);
                 if (units > 0)
                     width += units * size / embedded.UnitsPerEm;
                 else
@@ -603,7 +628,7 @@ public sealed class PdfPage
         var current = new System.Text.StringBuilder();
         foreach (var word in words)
         {
-            string trial = current.Length > 0 ? current + " " + word : word;
+            var trial = current.Length > 0 ? current + " " + word : word;
             if (MeasureTextWidth(trial, font, size) <= maxWidth || current.Length == 0)
             {
                 current.Append(current.Length > 0 ? " " + word : word);
@@ -645,11 +670,11 @@ public sealed class PdfPage
 
         foreach (var op in _textOperations)
         {
-            double yAdjusted = _document.Options.CoordinateSystem == PdfCoordinateSystem.TopLeft
+            var yAdjusted = _document.Options.CoordinateSystem == PdfCoordinateSystem.TopLeft
                 ? Size.HeightPoints - op.Y
                 : op.Y;
 
-            string fontName = fontNames.TryGetValue(op.Font, out var n) ? n : GetFontName(op.Font);
+            var fontName = fontNames.TryGetValue(op.Font, out var n) ? n : GetFontName(op.Font);
 
             // Set fill color if non-black.
             if (op.R != 0 || op.G != 0 || op.B != 0)
@@ -674,14 +699,16 @@ public sealed class PdfPage
             content.EndText();
         }
 
-        byte[] textBytes = content.ToBytes();
-        byte[] graphicsBytes = _content.ToBytes();
+        var backgroundBytes = _backgroundContent.ToBytes();
+        var textBytes = content.ToBytes();
+        var graphicsBytes = _content.ToBytes();
 
-        var combined = new byte[textBytes.Length + graphicsBytes.Length];
-        Buffer.BlockCopy(textBytes, 0, combined, 0, textBytes.Length);
-        Buffer.BlockCopy(graphicsBytes, 0, combined, textBytes.Length, graphicsBytes.Length);
+        var combined = new byte[backgroundBytes.Length + textBytes.Length + graphicsBytes.Length];
+        Buffer.BlockCopy(backgroundBytes, 0, combined, 0, backgroundBytes.Length);
+        Buffer.BlockCopy(textBytes, 0, combined, backgroundBytes.Length, textBytes.Length);
+        Buffer.BlockCopy(graphicsBytes, 0, combined, backgroundBytes.Length + textBytes.Length, graphicsBytes.Length);
 
-        int contentObj = writer.NextObjectNumber();
+        var contentObj = writer.NextObjectNumber();
         writer.BeginObject(contentObj);
         writer.WriteDictionaryStart();
         writer.WriteKey("/Length", combined.Length.ToString());
