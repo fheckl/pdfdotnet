@@ -198,6 +198,7 @@ public sealed class PdfDocument : IDisposable
         var usedFonts = CollectUsedFonts();
         var usedGlyphs = CollectUsedGlyphs(usedFonts);
         var usedImages = CollectUsedImages();
+        var usedForms = _pages.SelectMany(page => page.FormNames.Keys).Distinct().ToList();
         var subsetFonts = new Dictionary<PdfFont, PdfEmbeddedFont>();
         var subsetNames = new HashSet<string>(StringComparer.Ordinal);
 
@@ -219,6 +220,8 @@ public sealed class PdfDocument : IDisposable
         // PDF/A-1b requires all fonts to be embedded.
         if (pdfA)
         {
+            if (usedForms.Count > 0)
+                throw new NotSupportedException("Imported PDF forms are not supported in PDF/A documents.");
             foreach (var font in usedFonts)
             {
                 if (!_fonts.Embedded.ContainsKey(font))
@@ -275,6 +278,7 @@ public sealed class PdfDocument : IDisposable
         {
             imageObjNumbers[image] = writer.NextObjectNumber();
         }
+        var formObjNumbers = usedForms.ToDictionary(form => form, _ => writer.NextObjectNumber());
 
         // XMP metadata object (PDF/A)
         int metadataObj = writer.NextObjectNumber();
@@ -453,6 +457,9 @@ public sealed class PdfDocument : IDisposable
             writer.EndObject();
         }
 
+        foreach (var form in usedForms)
+            form.Write(writer, formObjNumbers[form]);
+
         // ---- Pages: content stream + page object, written one at a time (streaming) ----
         // Pre-reserve page object numbers so link destinations can reference any page
         // (including forward references to pages not yet written).
@@ -524,7 +531,7 @@ public sealed class PdfDocument : IDisposable
             writer.WriteKey("/Parent", $"{pagesObj} 0 R");
             writer.WriteKey("/MediaBox", $"[0 0 {Format(page.Size.WidthPoints)} {Format(page.Size.HeightPoints)}]");
 
-            bool hasResources = pageFontNames.Count > 0 || page.ImageNames.Count > 0;
+            bool hasResources = pageFontNames.Count > 0 || page.ImageNames.Count > 0 || page.FormNames.Count > 0;
             if (hasResources)
             {
                 writer.WriteRaw("/Resources <<");
@@ -538,7 +545,7 @@ public sealed class PdfDocument : IDisposable
                     }
                     writer.WriteRaw(" >>");
                 }
-                if (page.ImageNames.Count > 0)
+                if (page.ImageNames.Count > 0 || page.FormNames.Count > 0)
                 {
                     writer.WriteRaw(" /XObject <<");
                     foreach (var kvp in page.ImageNames)
@@ -546,6 +553,8 @@ public sealed class PdfDocument : IDisposable
                         int imageObj = imageObjNumbers[kvp.Key];
                         writer.WriteRaw($" /{kvp.Value} {imageObj} 0 R");
                     }
+                    foreach (var kvp in page.FormNames)
+                        writer.WriteRaw($" /{kvp.Value} {formObjNumbers[kvp.Key]} 0 R");
                     writer.WriteRaw(" >>");
                 }
                 writer.WriteRaw(" >>");

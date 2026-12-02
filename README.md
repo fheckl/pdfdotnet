@@ -138,6 +138,20 @@ Pages retain input order. `PdfMergeException.InputIndex` identifies an input rej
 
 Import uses the managed [PdfPig](https://github.com/UglyToad/PdfPig) library (Apache-2.0). It supports PDFs with compressed object and cross-reference streams, but is not a general-purpose preservation tool. Encrypted or page-less documents, annotations, page actions, presentation steps, article threads, forms, outlines, named destinations, tags, optional content, attachments, catalog actions, permissions, page labels, and conflicting inherited page resource dictionaries are rejected. Some unusual page content stream layouts are also rejected. Document metadata and signatures are not preserved. Other unsupported PDF features may not be detected; validate output before relying on fidelity.
 
+## Draw a PDF page as a form
+
+```csharp
+var logo = PdfForm.FromBytes(File.ReadAllBytes("logo.pdf")); // page 1 by default
+var document = new PdfDocument();
+var page = document.AddPage(PdfPaperSize.A4);
+page.DrawForm(logo, 30, 700, 60, 60);
+document.Save("with-logo.pdf");
+```
+
+`PdfForm` imports visible page artwork as a reusable vector Form XObject. The page number is one-based; `DrawForm` scales the crop box to the requested rectangle and follows the document's coordinate system. Imported resources and content remain in memory. Annotations, document metadata, and interactivity are not imported.
+
+This initial import supports PDF 1.7 and earlier, including compressed objects and nested resources. It rejects encrypted PDFs, rotated pages, page annotations or actions, custom page user units, optional content, interactive forms, and PDF/A output. Unsupported PDF features may not all be detected; verify visual fidelity for each source. Page rotation, PDF/A validation, and broader feature preservation remain planned.
+
 ## Project Structure
 
 ```
@@ -168,7 +182,7 @@ MIT — as open as possible.
 
 The following items were identified while recreating reference PDFs and hinder a visually exact match:
 
-- **Form XObject rendering** — PdfDotNet cannot draw PDF form XObjects such as embedded headers and icons yet. Add `/Form` XObject rendering support for exact vector reproduction.
+- **Form XObject import** — Expand page-to-form import to support rotated pages and additional PDF features, and validate PDF/A compatibility.
 - **Text measurement limits** — `PdfPage.MeasureTextWidth` supports legacy TrueType `kern` format 0 pairs. It does not support GPOS-based kerning or complex shaping. Base-14 font widths use a rough half-em estimate.
 - **Text box positioning** — `PdfPage.DrawText` positions text by its baseline and does not provide top-aligned text boxes or vertical alignment. Add a bounding-box text API for precise positioning.
 - **PDF merge fidelity** — Extend import to preserve interactive, structural, and document-level features, including annotations, forms, links, bookmarks, tags, layers, attachments, and metadata. Support encrypted inputs and additional valid page resource and content layouts.

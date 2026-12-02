@@ -22,6 +22,7 @@ public sealed class PdfPage
     private readonly List<(PdfFont Font, string Text)> _directTextUsage = [];
     private readonly Dictionary<PdfFont, string> _fontNames = [];
     private readonly Dictionary<PdfImage, string> _imageNames = [];
+    private readonly Dictionary<PdfForm, string> _formNames = [];
     private readonly List<PdfLinkAnnotation> _linkAnnotations = [];
     private int _fontCounter = 1;
     private int _imageCounter = 1;
@@ -344,6 +345,39 @@ public sealed class PdfPage
         var imageName = GetImageName(image);
 
         _content.Raw($"q {Format(width)} 0 0 {Format(height)} {Format(x)} {Format(imgY)} cm /{imageName} Do Q");
+    }
+
+    /// <summary>Draws a PDF form in the requested rectangle, scaling it independently on each axis.</summary>
+    public void DrawForm(PdfForm form, double x, double y, double width, double height)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        if (!double.IsFinite(x) || !double.IsFinite(y))
+            throw new ArgumentOutOfRangeException(nameof(x), "Coordinates must be finite.");
+        if (!double.IsFinite(width) || width <= 0)
+            throw new ArgumentOutOfRangeException(nameof(width));
+        if (!double.IsFinite(height) || height <= 0)
+            throw new ArgumentOutOfRangeException(nameof(height));
+
+        var bottom = _document.Options.CoordinateSystem == PdfCoordinateSystem.TopLeft
+            ? AdjustY(y) - height : y;
+        var sx = width / form.Width;
+        var sy = height / form.Height;
+        static string Number(double value)
+        {
+            if (!double.IsFinite(value))
+                throw new ArgumentOutOfRangeException(nameof(value), "Form transform must be finite.");
+            var result = value.ToString("0.##############################", CultureInfo.InvariantCulture);
+            if (value != 0 && (result == "0" || result == "-0"))
+                throw new ArgumentOutOfRangeException(nameof(value), "Form transform is too small to represent.");
+            return result;
+        }
+        var transform = $"{Number(sx)} 0 0 {Number(sy)} {Number(x - sx * form.Left)} {Number(bottom - sy * form.Bottom)}";
+        if (!_formNames.TryGetValue(form, out var name))
+        {
+            name = $"Fm{_formNames.Count + 1}";
+            _formNames.Add(form, name);
+        }
+        _content.Raw($"q 0 g 0 G 1 w 0 J 0 j 10 M [] 0 d {transform} cm /{name} Do Q");
     }
 
     /// <summary>
@@ -745,6 +779,7 @@ public sealed class PdfPage
     internal PdfContentStream ContentStream => _content;
     internal IReadOnlyDictionary<PdfFont, string> FontNames => _fontNames;
     internal IReadOnlyDictionary<PdfImage, string> ImageNames => _imageNames;
+    internal IReadOnlyDictionary<PdfForm, string> FormNames => _formNames;
     internal IReadOnlyList<PdfTextOperation> TextOperations => _textOperations;
     internal IReadOnlyList<(PdfFont Font, string Text)> DirectTextUsage => _directTextUsage;
     internal IReadOnlyList<PdfLinkAnnotation> LinkAnnotations => _linkAnnotations;

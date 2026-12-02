@@ -79,6 +79,11 @@ internal sealed class PdfObjectWriter
         WriteAscii(text);
     }
 
+    internal void WriteToken(UglyToad.PdfPig.Tokens.IToken token)
+    {
+        new UglyToad.PdfPig.Writer.TokenWriter().WriteToken(token, _stream);
+    }
+
     public void WriteStream(byte[] bytes)
     {
         WriteAscii("stream\n");
