@@ -162,7 +162,7 @@ internal sealed class PdfContentStream
     /// </summary>
     public void EnsureLineWidth()
     {
-        _commands.Append($"{_lineWidth} w\n");
+        _commands.Append($"{FormatNumber(_lineWidth)} w\n");
     }
 
     /// <summary>

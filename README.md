@@ -127,6 +127,17 @@ for (int i = 0; i < 10000; i++)
 doc.Save("large-document.pdf"); // memory-friendly
 ```
 
+## Merge existing PDFs
+
+```csharp
+byte[] merged = PdfMerger.Merge([firstPdfBytes, secondPdfBytes]);
+File.WriteAllBytes("merged.pdf", merged);
+```
+
+Pages retain input order. `PdfMergeException.InputIndex` identifies an input rejected during parsing or copying (zero-based). This API buffers source documents and output in memory; the streaming writer guarantee does not apply.
+
+Import uses the managed [PdfPig](https://github.com/UglyToad/PdfPig) library (Apache-2.0). It supports PDFs with compressed object and cross-reference streams, but is not a general-purpose preservation tool. Encrypted or page-less documents, annotations, page actions, presentation steps, article threads, forms, outlines, named destinations, tags, optional content, attachments, catalog actions, permissions, page labels, and conflicting inherited page resource dictionaries are rejected. Some unusual page content stream layouts are also rejected. Document metadata and signatures are not preserved. Other unsupported PDF features may not be detected; validate output before relying on fidelity.
+
 ## Project Structure
 
 ```
@@ -157,6 +168,7 @@ MIT — as open as possible.
 
 The following items were identified while recreating reference PDFs and hinder a visually exact match:
 
-- **Form XObject rendering** — The reference PDFs embed form XObjects (`/Fm0`, zeiss-icon header, 24×24 icon) that PdfDotNet cannot draw yet. Add `/Form` XObject rendering support.
+- **Form XObject rendering** — PdfDotNet cannot draw PDF form XObjects such as embedded headers and icons yet. Add `/Form` XObject rendering support for exact vector reproduction.
 - **Text measurement limits** — `PdfPage.MeasureTextWidth` supports legacy TrueType `kern` format 0 pairs. It does not support GPOS-based kerning or complex shaping. Base-14 font widths use a rough half-em estimate.
 - **Text box positioning** — `PdfPage.DrawText` positions text by its baseline and does not provide top-aligned text boxes or vertical alignment. Add a bounding-box text API for precise positioning.
+- **PDF merge fidelity** — Extend import to preserve interactive, structural, and document-level features, including annotations, forms, links, bookmarks, tags, layers, attachments, and metadata. Support encrypted inputs and additional valid page resource and content layouts.
