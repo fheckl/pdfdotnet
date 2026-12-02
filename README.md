@@ -155,9 +155,8 @@ MIT — as open as possible.
 
 ## Known limitations / planned milestones
 
-The following items were identified while recreating the `old_data/` reference PDFs and hinder a visually exact match:
+The following items were identified while recreating reference PDFs and hinder a visually exact match:
 
 - **Form XObject rendering** — The reference PDFs embed form XObjects (`/Fm0`, zeiss-icon header, 24×24 icon) that PdfDotNet cannot draw yet. Add `/Form` XObject rendering support.
-- **Missing source image** — `20261104-Etiketten_Optikteile.pdf` references a 501×496 image that is not present in `old_data/images/` (only `zeiss-icon.png` 80×80 is available). The recreation uses `zeiss-icon.png` as a placeholder.
 - **Text measurement limits** — `PdfPage.MeasureTextWidth` supports legacy TrueType `kern` format 0 pairs. It does not support GPOS-based kerning or complex shaping. Base-14 font widths use a rough half-em estimate.
 - **Text box positioning** — `PdfPage.DrawText` positions text by its baseline and does not provide top-aligned text boxes or vertical alignment. Add a bounding-box text API for precise positioning.
